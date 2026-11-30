@@ -13,13 +13,13 @@ struct ImportGmdList::Impl {
     std::filesystem::path path;
     GmdListFileType type = DEFAULT_GMD_LIST_TYPE;
 
-    Impl(std::filesystem::path const& path) : path(path) {}
+    Impl(asp::fs::Path const& path) : path(path.string()) {}
 };
 
-ImportGmdList::ImportGmdList(std::filesystem::path const& path)
+ImportGmdList::ImportGmdList(asp::fs::Path const& path)
   : m_impl(std::make_unique<Impl>(path)) {}
 
-ImportGmdList ImportGmdList::from(std::filesystem::path const& path) {
+ImportGmdList ImportGmdList::from(asp::fs::Path const& path) {
     return ImportGmdList(path);
 }
 ImportGmdList::~ImportGmdList() {}
@@ -30,7 +30,7 @@ ImportGmdList& ImportGmdList::setType(GmdListFileType type) {
 }
 
 Result<Ref<GJLevelList>> ImportGmdList::intoList() {
-    GEODE_UNWRAP_INTO(auto data, file::readString(m_impl->path)
+    GEODE_UNWRAP_INTO(auto data, file::readString(asp::fs::Path(m_impl->path.string()))
         .mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_impl->path, err); })
     );
     handlePlistDataForParsing(data);
@@ -76,15 +76,15 @@ geode::Result<geode::ByteVector> ExportGmdList::intoBytes() const {
     auto data = std::string(dict->saveRootSubDictToString());
     return Ok(ByteVector(data.begin(), data.end()));
 }
-geode::Result<> ExportGmdList::intoFile(std::filesystem::path const& path) const {
+geode::Result<> ExportGmdList::intoFile(asp::fs::Path const& path) const {
     GEODE_UNWRAP_INTO(auto data, this->intoBytes());
     GEODE_UNWRAP(file::writeBinary(path, data));
     return Ok();
 }
 
-Result<> gmd::exportListAsGmd(GJLevelList* list, std::filesystem::path const& to, GmdListFileType type) {
+Result<> gmd::exportListAsGmd(GJLevelList* list, asp::fs::Path const& to, GmdListFileType type) {
     return ExportGmdList::from(list).setType(type).intoFile(to);
 }
-Result<Ref<GJLevelList>> gmd::importGmdAsList(std::filesystem::path const& from) {
+Result<Ref<GJLevelList>> gmd::importGmdAsList(asp::fs::Path const& from) {
     return ImportGmdList::from(from).setType(DEFAULT_GMD_LIST_TYPE).intoList();
 }
