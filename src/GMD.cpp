@@ -141,7 +141,7 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
                     if (std::filesystem::exists(oldSongPath)) {
                         std::filesystem::rename(songTargetPath, oldSongPath);
                     }
-                    (void)file::writeBinary(songTargetPath, songData);
+                    (void)file::writeBinary(asp::fs::Path(songTargetPath.string()), songData);
                 }
 
                 GEODE_UNWRAP_INTO(
@@ -296,7 +296,7 @@ geode::Result<GJGameLevel*> gmd::importGmdAsLevel(asp::fs::Path const& from) {
 }
 
 GmdFileKind gmd::getGmdFileKind(asp::fs::Path const& path) {
-    auto ext = extensionWithoutDot(path);
+    auto ext = extensionWithoutDot(std::filesystem::path(path.string()));
     if (gmdListTypeFromString(ext.c_str())) {
         return GmdFileKind::List;
     }
