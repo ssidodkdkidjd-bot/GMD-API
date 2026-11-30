@@ -10,10 +10,8 @@ using namespace geode::prelude;
 using namespace gmd;
 
 static std::string extensionWithoutDot(std::filesystem::path const& path) {
-    auto ext = path.extension().string();
-    if (ext.size()) {
-        return ext.substr(1);
-    }
+    auto ext = std::filesystem::path(path.string()).extension().string();
+    if (!ext.empty()) return ext.substr(1);
     return "";
 }
 static bool verifySongFileName(std::string const& name) {
@@ -29,8 +27,8 @@ static bool verifySongFileName(std::string const& name) {
 }
 
 ImportGmdFile::ImportGmdFile(
-    std::filesystem::path const& path
-) : m_path(path) {}
+    asp::fs::Path const& path
+) : m_path(path.string()) {}
 
 bool ImportGmdFile::tryInferType() {
     if (auto ext = gmdTypeFromString(extensionWithoutDot(m_path).c_str())) {
@@ -49,7 +47,7 @@ ImportGmdFile& ImportGmdFile::inferType() {
     return *this;
 }
 
-ImportGmdFile ImportGmdFile::from(std::filesystem::path const& path) {
+ImportGmdFile ImportGmdFile::from(asp::fs::Path const& path) {
     return ImportGmdFile(path);
 }
 
@@ -67,11 +65,11 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
     }
     switch (m_type.value()) {
         case GmdFileType::Gmd: {
-            return file::readString(m_path).mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_path, err); });
+            return file::readString(asp::fs::Path(m_path.string())).mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_path, err); });
         } break;
     
         case GmdFileType::Lvl: {
-            GEODE_UNWRAP_INTO(auto data, file::readBinary(m_path));
+            GEODE_UNWRAP_INTO(auto data, file::readBinary(asp::fs::Path(m_path.string())));
             unsigned char* unzippedData;
             auto count = ZipUtils::ccInflateMemory(
                 data.data(),
@@ -92,7 +90,7 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
         case GmdFileType::Gmd2: {
             try {
                 GEODE_UNWRAP_INTO(
-                    auto unzip, file::Unzip::create(m_path)
+                    auto unzip, file::Unzip::create(asp::fs::Path(m_path.string()))
                         .mapErr([](std::string err) { return fmt::format("Unable to read file: {}", err); })
                 );
 
@@ -265,7 +263,7 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
                 auto path = std::filesystem::path(std::string(m_level->getAudioFileName()));
                 json["song-file"] = path.filename().string();
                 json["song-is-custom"] = m_level->m_songID;
-                GEODE_UNWRAP(zip.addFrom(path));
+                GEODE_UNWRAP(zip.addFrom(asp::fs::Path(path.string())));
             }
             GEODE_UNWRAP(zip.add("level.meta", json.dump()));
             GEODE_UNWRAP(zip.add("level.data", data));
@@ -279,7 +277,7 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
     }
 }
 
-geode::Result<> ExportGmdFile::intoFile(std::filesystem::path const& path) const {
+geode::Result<> ExportGmdFile::intoFile(asp::fs::Path const& path) const {
     GEODE_UNWRAP_INTO(auto data, this->intoBytes());
     GEODE_UNWRAP(file::writeBinary(path, data));
     return Ok();
@@ -287,17 +285,17 @@ geode::Result<> ExportGmdFile::intoFile(std::filesystem::path const& path) const
 
 geode::Result<> gmd::exportLevelAsGmd(
     GJGameLevel* level,
-    std::filesystem::path const& to,
+    asp::fs::Path const& to,
     GmdFileType type
 ) {
     return ExportGmdFile::from(level).setType(type).intoFile(to);
 }
 
-geode::Result<GJGameLevel*> gmd::importGmdAsLevel(std::filesystem::path const& from) {
+geode::Result<GJGameLevel*> gmd::importGmdAsLevel(asp::fs::Path const& from) {
     return ImportGmdFile::from(from).inferType().intoLevel();
 }
 
-GmdFileKind gmd::getGmdFileKind(std::filesystem::path const& path) {
+GmdFileKind gmd::getGmdFileKind(asp::fs::Path const& path) {
     auto ext = extensionWithoutDot(path);
     if (gmdListTypeFromString(ext.c_str())) {
         return GmdFileKind::List;
