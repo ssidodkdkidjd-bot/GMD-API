@@ -239,7 +239,8 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
             auto count = ZipUtils::ccDeflateMemory(
                 reinterpret_cast<unsigned char*>(data.data()),
                 data.size(),
-                &zippedData
+                &zippedData,
+                0
             );
             if (!count) {
                 return Err("Unable to compress level data");
